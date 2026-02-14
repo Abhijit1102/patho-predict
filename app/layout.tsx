@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Evo2 Variant Analaysis",
-  description: "Evo2 Variant Analysis",
+  title: "Patho-Predict",
+  description: "AI-powered genomic variant pathogenicity prediction",
 };
 
 export default function RootLayout({
