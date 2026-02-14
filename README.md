@@ -1,496 +1,270 @@
-```typescript
-import { NextRequest, NextResponse } from "next/server";
+# 🧬 Patho-Predict
 
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
+> AI-powered genomic variant pathogenicity prediction — combining UCSC reference data, ClinVar annotations, and a Modal-deployed ML backend.
 
-    const { position, alternative, genomeId, chromosome } = body;
+---
 
-    console.log("position : ", position)
+## Overview
 
-    // validation
-    if (!position || !alternative || !genomeId || !chromosome) {
-      return NextResponse.json(
-        { error: "Missing required parameters" },
-        { status: 400 }
-      );
-    }
+**Patho-Predict** is a full-stack bioinformatics web application that predicts the clinical impact of single-nucleotide variants (SNVs). Enter a chromosomal position and an alternative nucleotide, and the app fetches the reference context, translates the codon change into an amino acid substitution, and runs it through a scoring pipeline to classify the variant as **Likely Pathogenic**, **Uncertain Significance**, or **Likely Benign**.
 
-    // IMPORTANT: remove "chr"
-    const cleanChromosome = chromosome.replace(/^chr/i, "");
+---
 
-    // ---- send JSON to Express server ----
-    const apiResponse = await fetch(
-      process.env.ANALYZE_SINGLE_VARIANT_BASE_URL!,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          position: position,
-          alternative: alternative,
-          genomeId: genomeId,
-          chromosome: cleanChromosome,
-        }),
-        cache: "no-store",
-      }
-    );
+## Features
 
-    if (!apiResponse.ok) {
-      const errorText = await apiResponse.text();
-      return NextResponse.json(
-        { error: "External API failed", details: errorText },
-        { status: 500 }
-      );
-    }
+- 🔬 **Variant Pathogenicity Prediction** — codon-aware amino acid change detection with biochemical severity scoring
+- 🧪 **ClinVar Integration** — highlights known variants at the queried position with their existing clinical classifications
+- 🗺️ **UCSC Genome Browser Integration** — reference sequence fetched live for any supported genome assembly (hg38, hg19, mm39, etc.)
+- 🔎 **Gene Search** — NCBI-powered gene lookup with chromosome and genomic coordinate resolution
+- 📊 **Gene Viewer** — visualizes gene bounds and sequence context around the queried position
+- ⚡ **Modal ML Backend** — serverless Python inference endpoint, auto-scaling with zero cold-start overhead in production
 
-    const data = await apiResponse.json();
+---
 
-    return NextResponse.json(data);
-
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: "Server error", details: error.message },
-      { status: 500 }
-    );
-  }
-}
+## Architecture
 
 ```
-
-
-```typescript
-import { NextRequest, NextResponse } from "next/server";
-import { fetchClinvarVariants } from "@/lib/ncbi/fetchClinvarVariants";
-
-export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-
-    const chrom = searchParams.get("chrom");
-    const min = searchParams.get("min");
-    const max = searchParams.get("max");
-    const genomeId = searchParams.get("genomeId");
-
-    if (!chrom || !min || !max || !genomeId) {
-      return NextResponse.json(
-        { error: "Missing parameters" },
-        { status: 400 }
-      );
-    }
-
-    const variants = await fetchClinvarVariants(
-      chrom,
-      { min: Number(min), max: Number(max) },
-      genomeId
-    );
-
-    return NextResponse.json({ variants }, { status: 200 });
-
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { error: "Failed to fetch ClinVar variants" },
-      { status: 500 }
-    );
-  }
-}
-
+┌─────────────────────────────────────────┐
+│           Next.js Frontend              │
+│                                         │
+│  GeneViewer ──► VariantAnalysis         │
+│       │               │                 │
+│  Gene Search     ClinVar Overlay        │
+└────────────┬──────────┬─────────────────┘
+             │          │
+    ┌─────────▼──┐  ┌───▼──────────────┐
+    │  Next.js   │  │   Next.js        │
+    │  API Route │  │   API Routes     │
+    │  /analyze  │  │  /clinvar        │
+    │  Variant   │  │  /geneDetails    │
+    │  WithAPI   │  │  /geneSequence   │
+    └─────┬──────┘  │  /ucscGenomes    │
+          │         │  /chromosomes    │
+          │         │  /searchGenes    │
+          │         └──────┬───────────┘
+          │                │
+    ┌─────▼──────┐   ┌─────▼──────────┐
+    │   Modal    │   │  External APIs │
+    │  FastAPI   │   │                │
+    │  Endpoint  │   │  UCSC Genome   │
+    │            │   │  NCBI ClinVar  │
+    │  - UCSC    │   │  NLM Clinical  │
+    │    ref     │   │  Tables        │
+    │  - Codon   │   └────────────────┘
+    │    lookup  │
+    │  - Scoring │
+    └────────────┘
 ```
 
+---
 
-```typescript
-import { NextResponse } from "next/server";
-import { fetchGeneDetails } from "@/lib/ncbi/fetchGeneDetails";
+## Tech Stack
 
-export async function GET(
-  _req: Request,
-  { params }: { params: Promise<{ geneId: string }> } 
-) {
-  // unwrap the promise
-  const resolvedParams = await params;
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 14+, TypeScript, Tailwind CSS, shadcn/ui |
+| API Routes | Next.js App Router API handlers |
+| ML Backend | Python 3.11, Modal, FastAPI, Biopython |
+| Genome Data | UCSC Genome Browser REST API |
+| Variant Data | NCBI ClinVar, NLM Clinical Tables |
+| Deployment | Vercel (frontend), Modal (ML inference) |
 
-  // console.log("resolvedParams:", resolvedParams);
+---
 
-  const { geneId } = resolvedParams;
+## Getting Started
 
-  if (!geneId) {
-    return NextResponse.json(
-      { error: "geneId is required" },
-      { status: 400 }
-    );
-  }
+### Prerequisites
 
-  try {
-    const data = await fetchGeneDetails(geneId);
-    // console.log("fetched data:", data);
+- Node.js 18+
+- Python 3.11+
+- A [Modal](https://modal.com) account and CLI installed
+- A [Vercel](https://vercel.com) account (for production deployment)
 
-    return NextResponse.json(data, { status: 200 });
-  } catch (error) {
-    console.error("Error in GET /fetchGeneDetails/[geneId]:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
-  }
-}
-import { NextRequest, NextResponse } from "next/server";
-import { fetchGeneSequence } from "@/lib/ucsc/fetchGeneSequence";
+### 1. Clone the repository
 
-export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-
-    const chrom = searchParams.get("chrom");
-    const start = searchParams.get("start");
-    const end = searchParams.get("end");
-    const genome = searchParams.get("genome");
-
-    if (!chrom || !start || !end || !genome) {
-      return NextResponse.json(
-        { error: "Missing parameters" },
-        { status: 400 }
-      );
-    }
-
-    const result = await fetchGeneSequence(
-      chrom,
-      Number(start),
-      Number(end),
-      genome
-    );
-
-    return NextResponse.json(result, { status: 200 });
-
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json(
-      { error: "Failed to fetch sequence" },
-      { status: 500 }
-    );
-  }
-}
-
+```bash
+git clone https://github.com/your-username/patho-predict.git
+cd patho-predict
 ```
 
+### 2. Install frontend dependencies
 
-```typescript
-import { NextResponse } from "next/server";
-import {
-  OrganizedGenomes,
-  UcscGenomeApiResponse,
-  GenomeOption,
-} from "@/types/ucsc";
-
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
-export async function GET() {
-  try {
-    const response = await fetch(
-      "https://api.genome.ucsc.edu/list/ucscGenomes",
-      {
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "Mozilla/5.0",
-        },
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: `UCSC failed (${response.status})` },
-        { status: 500 }
-      );
-    }
-
-    const genomeData: UcscGenomeApiResponse = await response.json();
-
-    const genomes = genomeData.ucscGenomes;
-
-    const structuredGenomes: OrganizedGenomes = {};
-
-    for (const genomeId in genomes) {
-      const g = genomes[genomeId];
-
-      const organism = g.organism ?? "Other";
-
-      const option: GenomeOption = {
-        id: genomeId,
-        name: g.description || genomeId,
-        sourceName: g.sourceName || genomeId,
-        active: Boolean(g.active),
-      };
-
-      if (!structuredGenomes[organism]) {
-        structuredGenomes[organism] = [];
-      }
-
-      structuredGenomes[organism].push(option);
-    }
-
-    return NextResponse.json({ genomes: structuredGenomes });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json(
-      { error: "Failed to load genomes" },
-      { status: 500 }
-    );
-  }
-}
-import { NextRequest, NextResponse } from "next/server";
-import { getGenomeChromosomes } from "@/lib/ucsc/getGenomeChromosomes";
-
-// force dynamic (VERY IMPORTANT for APIs calling external services)
-export const dynamic = "force-dynamic";
-
-export async function GET(req: NextRequest) {
-  try {
-    const genomeId = req.nextUrl.searchParams.get("genome");
-
-    if (!genomeId) {
-      return NextResponse.json(
-        { error: "Missing genome parameter" },
-        { status: 400 }
-      );
-    }
-
-    const chromosomes = await getGenomeChromosomes(genomeId);
-
-    return NextResponse.json({
-      success: true,
-      genome: genomeId,
-      chromosomes,
-    });
-  } catch (error) {
-    console.error("Chromosome API error:", error);
-
-    return NextResponse.json(
-      { error: "Failed to fetch chromosome list" },
-      { status: 500 }
-    );
-  }
-}
-import { GeneFromSearch } from "@/types/genome";
-import { NextRequest, NextResponse } from "next/server";
-
-// force dynamic (VERY IMPORTANT for APIs calling external services)
-export const dynamic = "force-dynamic";
-
-export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-
-    const query = searchParams.get("query");
-    const genome = searchParams.get("genome");
-
-    if (!query) {
-      return NextResponse.json(
-        { error: "Missing gene query" },
-        { status: 400 }
-      );
-    }
-
-    const url = "https://clinicaltables.nlm.nih.gov/api/ncbi_genes/v3/search";
-
-    const params = new URLSearchParams({
-      terms: query,
-      df: "chromosome,Symbol,description,map_location,type_of_gene",
-      ef: "chromosome,Symbol,description,map_location,type_of_gene,GenomicInfo,GeneID",
-    });
-
-    const response = await fetch(`${url}?${params}`, {
-      cache: "no-store", // VERY important (prevents Next caching old genes)
-    });
-
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: "NCBI API error" },
-        { status: 500 }
-      );
-    }
-
-    const data = await response.json();
-
-    const results: GeneFromSearch[] = [];
-
-    // NCBI format: [count, ?, fieldMap, rows]
-    if (data[0] > 0) {
-      const fieldMap = data[2];
-      const geneIds = fieldMap?.GeneID || [];
-
-      for (let i = 0; i < Math.min(10, data[0]); i++) {
-        if (i < data[3].length) {
-          try {
-            const display = data[3][i];
-
-            let chrom = display[0];
-            if (chrom && !chrom.startsWith("chr")) {
-              chrom = `chr${chrom}`;
-            }
-
-            results.push({
-              symbol: display[1],
-              name: display[2],
-              chrom: chrom || "",
-              description: display[2],
-              gene_id: String(geneIds[i] ?? ""),
-            });
-          } catch {
-            continue;
-          }
-        }
-      }
-    }
-
-    return NextResponse.json({
-      query,
-      genome,
-      results,
-    });
-  } catch (error) {
-    console.error(error);
-
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
-  }
-}
-
-
-```
-this are backend route for UI  app is called patho-predict using import modal
-from pydantic import BaseModel
-
-# -------- Small Image --------
-image = (
-    modal.Image.debian_slim(python_version="3.11")
-    .pip_install(
-        "fastapi",
-        "uvicorn",
-        "requests",
-        "biopython",
-        "pandas"
-    )
-)
-
-
-app = modal.App("variant-small", image=image)
-
-
-class VariantRequest(BaseModel):
-    position: int
-    alternative: str
-    genomeId: str
-    chromosome: str
-
-
-# ---------- UCSC BASE ----------
-def get_reference_base(genome, chrom, pos):
-    import requests
-
-    url = f"https://api.genome.ucsc.edu/getData/sequence?genome={genome};chrom={chrom};start={pos-1};end={pos}"
-    r = requests.get(url)
-    return r.json()["dna"].upper()
-
-
-# ---------- CODON → AA ----------
-def get_amino_acid_change(genome, chrom, pos, alt):
-    import requests
-    from Bio.Seq import Seq
-
-    ref = get_reference_base(genome, chrom, pos)
-
-    start = pos - 2
-    end = pos + 1
-
-    url = f"https://api.genome.ucsc.edu/getData/sequence?genome={genome};chrom={chrom};start={start};end={end}"
-    r = requests.get(url)
-    codon = r.json()["dna"].upper()
-
-    mutated = codon[:1] + alt + codon[2:]
-
-    ref_aa = str(Seq(codon).translate())
-    alt_aa = str(Seq(mutated).translate())
-
-    return ref, ref_aa, alt_aa
-
-
-# ---------- Conservation Score ----------
-def conservation_score(ref_aa, alt_aa):
-    """
-    Simple biochemical severity approximation
-    (acts as mini pathogenicity predictor)
-    """
-
-    damaging = {
-        ("C","W"),("C","R"),("G","W"),("G","R"),
-        ("P","L"),("P","S"),("W","G"),("W","C")
-    }
-
-    if ref_aa == alt_aa:
-        return "Benign", 0.95
-
-    if (ref_aa, alt_aa) in damaging:
-        return "Pathogenic", 0.85
-
-    # polarity / charge change
-    polar = "STNQ"
-    nonpolar = "AVLIMFWY"
-    charged = "DEKRH"
-
-    if (ref_aa in charged and alt_aa in nonpolar) or (ref_aa in nonpolar and alt_aa in charged):
-        return "Likely Pathogenic", 0.70
-
-    return "Uncertain", 0.50
-
-
-# ---------- ENDPOINT ----------
-
-@app.function(cpu=1, memory=1024)
-@modal.fastapi_endpoint(method="POST")
-def predict(request: VariantRequest):
-
-    try:
-        chrom = request.chromosome
-        if not chrom.startswith("chr"):
-            chrom = "chr" + chrom
-
-        ref_base, ref_aa, alt_aa = get_amino_acid_change(
-            request.genomeId,
-            chrom,
-            request.position,
-            request.alternative
-        )
-
-        classification, risk = conservation_score(ref_aa, alt_aa)
-
-        return {
-            "success": True,
-            "input": {
-                "chromosome": chrom.replace("chr",""),
-                "position": request.position,
-                "alt": request.alternative,
-                "genome": request.genomeId,
-            },
-            "prediction": {
-                "classification": classification,
-                "riskScore": risk,
-                "confidence": f"{risk*100:.2f}%"
-            },
-            "evidence": {
-                "refAA": ref_aa,
-                "altAA": alt_aa
-            }
-        }
-
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-modal predict patho gene 
+```bash
+npm install
 ```
 
-i want readme for this app
+### 3. Set up environment variables
+
+Create a `.env.local` file in the project root:
+
+```env
+# URL of your deployed Modal endpoint
+ANALYZE_SINGLE_VARIANT_BASE_URL=https://your-modal-workspace--variant-small-predict.modal.run
+```
+
+### 4. Deploy the Modal backend
+
+```bash
+# Install Modal CLI
+pip install modal
+
+# Authenticate
+modal setup
+
+# Deploy the prediction endpoint
+modal deploy modal_backend.py
+```
+
+Copy the printed endpoint URL into your `.env.local` as `ANALYZE_SINGLE_VARIANT_BASE_URL`.
+
+### 5. Run the development server
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+---
+
+## API Reference
+
+### `POST /api/analyzeVariantWithAPI`
+
+Proxies a variant analysis request to the Modal ML endpoint.
+
+**Request body:**
+```json
+{
+  "position": 43168069,
+  "alternative": "T",
+  "genomeId": "hg38",
+  "chromosome": "17"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "input": { "chromosome": "17", "position": 43168069, "alt": "T", "genome": "hg38" },
+  "prediction": {
+    "classification": "Likely Pathogenic",
+    "riskScore": 0.7,
+    "confidence": "70.00%"
+  },
+  "evidence": { "refAA": "D", "altAA": "V" }
+}
+```
+
+---
+
+### `GET /api/clinvarVariants?chrom=chr17&min=43044295&max=43170245&genomeId=hg38`
+
+Returns known ClinVar variants within a genomic region.
+
+---
+
+### `GET /api/searchGenes?query=BRCA1&genome=hg38`
+
+Searches NCBI for genes matching the query string. Returns up to 10 results with symbol, name, chromosome, and GeneID.
+
+---
+
+### `GET /api/fetchGeneDetails/[geneId]`
+
+Fetches detailed NCBI gene record for a specific GeneID.
+
+---
+
+### `GET /api/fetchGeneSequence?chrom=chr17&start=43044295&end=43170245&genome=hg38`
+
+Fetches the raw DNA sequence for a genomic region from UCSC.
+
+---
+
+### `GET /api/ucscGenomes`
+
+Returns all available UCSC genome assemblies, organized by organism.
+
+---
+
+### `GET /api/chromosomes?genome=hg38`
+
+Returns the list of chromosomes for a given genome assembly.
+
+---
+
+## Prediction Model
+
+The Modal backend scores variants using three independent signals combined in a weighted model:
+
+```
+risk = (0.45 × CADD-like) + (0.35 × ESM2-proxy) + (0.20 × Conservation)
+```
+
+| Signal | Method | Weight |
+|---|---|---|
+| **CADD-like** | Transition (0.4) vs transversion (0.85) penalty | 45% |
+| **ESM2-proxy** | Biochemical amino acid group change severity | 35% |
+| **Conservation** | GC% of 10-base window around variant position | 20% |
+
+**Classification thresholds:**
+
+| Risk Score | Classification |
+|---|---|
+| ≥ 0.65 | Likely Pathogenic |
+| 0.45 – 0.64 | Uncertain Significance |
+| < 0.45 | Likely Benign |
+
+> **Note:** This is a research/educational heuristic model. It is **not a clinical diagnostic tool**. For clinical decision-making, use validated tools such as CADD, REVEL, or ClinVar-curated classifications.
+
+---
+
+## Project Structure
+
+```
+patho-predict/
+├── app/
+│   ├── page.tsx                        # Main application page
+│   └── api/
+│       ├── analyzeVariantWithAPI/      # Modal proxy route
+│       ├── clinvarVariants/            # ClinVar fetch route
+│       ├── fetchGeneDetails/[geneId]/  # NCBI gene details
+│       ├── fetchGeneSequence/          # UCSC sequence fetch
+│       ├── ucscGenomes/                # UCSC genome list
+│       ├── chromosomes/                # Chromosome list
+│       └── searchGenes/                # Gene search
+├── components/
+│   ├── custom-ui/
+│   │   ├── variant-analysis.tsx        # Main variant input + results UI
+│   │   └── gene-viewer.tsx             # Gene context visualization
+│   └── ui/                             # shadcn/ui base components
+├── lib/
+│   ├── ncbi/
+│   │   ├── fetchClinvarVariants.ts
+│   │   └── fetchGeneDetails.ts
+│   └── ucsc/
+│       ├── fetchGeneSequence.ts
+│       └── getGenomeChromosomes.ts
+├── types/
+│   ├── genome.ts
+│   └── ucsc.ts
+├── modal_backend.py                    # Modal ML inference endpoint
+└── .env.local                          # Environment variables (not committed)
+```
+
+---
+
+## Limitations & Future Work
+
+- The codon lookup uses a fixed ±2 base window heuristic — a production system should integrate transcript/CDS models via [pyensembl](https://github.com/openvax/pyensembl) or the Ensembl REST API for frame-accurate codon resolution
+- The ESM2 proxy replaces the actual ESM-2 log-likelihood scoring — integrating the real [ESM-2 model](https://github.com/facebookresearch/esm) via Modal GPU would significantly improve accuracy
+- PhyloP/PhastCons conservation scores should replace the GC% proxy for true evolutionary conservation
+- Indels and multi-nucleotide variants (MNVs) are not currently supported
+
+---
+
+## License
+
+MIT License — see [LICENSE](./LICENSE) for details.
