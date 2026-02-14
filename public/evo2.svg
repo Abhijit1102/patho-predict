@@ -1,0 +1,74 @@
+<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --ring: #22c55e;
+      --evo: #16a34a;
+      --two: #0ea5e9;
+      --glow1: #22c55e;
+      --glow2: #38bdf8;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #020617;
+        --ring: #4ade80;
+        --evo: #4ade80;
+        --two: #60a5fa;
+        --glow1: #22c55e;
+        --glow2: #3b82f6;
+      }
+    }
+
+    .glow-green {
+      filter: drop-shadow(0 0 8px var(--glow1))
+              drop-shadow(0 0 18px var(--glow1));
+    }
+
+    .glow-blue {
+      filter: drop-shadow(0 0 8px var(--glow2))
+              drop-shadow(0 0 18px var(--glow2));
+    }
+  </style>
+
+  <defs>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- background -->
+
+  <circle cx="128" cy="128" r="120" fill="var(--bg)"/>
+
+  <!-- orbit ring -->
+
+<circle cx="128" cy="128" r="82"
+       stroke="url(#ringGrad)"
+       stroke-width="5"
+       stroke-dasharray="12 14"
+       fill="none"
+       class="glow-green"/>
+
+  <!-- AI core -->
+
+  <circle cx="128" cy="128" r="6" fill="var(--ring)" class="glow-green"/>
+
+  <!-- Evo2 Script Text -->
+
+<text x="50%" y="58%"
+     text-anchor="middle"
+     font-family="Brush Script MT, Segoe Script, Pacifico, cursive"
+     font-size="70"
+     font-weight="600">
+
+```
+  <tspan fill="var(--evo)" class="glow-green">Evo</tspan>
+  <tspan fill="var(--two)" class="glow-blue">2</tspan>
+```
+
+  </text>
+
+</svg>
