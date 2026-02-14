@@ -206,7 +206,7 @@ export default function KnownVariants({
                             className={`flex w-fit items-center gap-1 rounded-md px-2 py-1 text-center ${getClassificationColorClasses(variant.evo2Result.prediction)}`}
                           >
                             <Shield className="h-3 w-3" />
-                            <span>Evo2: {variant.evo2Result.prediction}</span>
+                            <span>Knowledge Based Result : {variant.evo2Result.prediction}</span>
                           </div>
                         </div>
                       )}
