@@ -274,6 +274,17 @@ export default function GeneViewer({
         maxViewRange={10000}
       />
 
+       <VariantAnalysis
+        ref={variantAnalysisRef}
+        gene={gene}
+        genomeId={genomeId}
+        chromosome={gene.chrom}
+        clinvarVariants={clinvarVariants}
+        referenceSequence={activeReferenceNucleotide}
+        sequencePosition={activeSequencePosition}
+        geneBounds={geneBounds}
+      />
+
       <KnownVariant 
        refreshVariants={fetchClinicalVariants}
        showComparison={showComparison}
@@ -283,17 +294,6 @@ export default function GeneViewer({
        clinvarError={clinvarError}
        genomeId={genomeId}
        gene={gene}
-      />
-
-      <VariantAnalysis
-        ref={variantAnalysisRef}
-        gene={gene}
-        genomeId={genomeId}
-        chromosome={gene.chrom}
-        clinvarVariants={clinvarVariants}
-        referenceSequence={activeReferenceNucleotide}
-        sequencePosition={activeSequencePosition}
-        geneBounds={geneBounds}
       />
 
       <VariantComparisonModal
